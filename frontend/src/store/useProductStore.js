@@ -1,19 +1,22 @@
 import { create } from "zustand";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { useAuthStore } from "./useAuthStore";
 
+const BASE_URL = "";
 
-// base url will be dynamic depending on the environment
-const BASE_URL = import.meta.env.MODE === "development" ? "http://localhost:3000" : "";
+const getErrorMessage = (error, fallback) => error.response?.data?.message || fallback;
+
+const handleAuthError = (error) => {
+    if (error.response?.status === 401) useAuthStore.getState().clearUser();
+};
 
 export const useProductStore = create((set, get) => ({
-    // products state
     products: [],
     loading: false,
     error: null,
     currentProduct: null,
 
-    // form state
     formData: {
         name: "",
         price: "",
@@ -29,14 +32,14 @@ export const useProductStore = create((set, get) => ({
 
         try {
             const { formData } = get();
-            await axios.post(`${BASE_URL}/api/products`, formData);
+            await axios.post(`${BASE_URL}/api/products`, formData, { withCredentials: true });
             await get().fetchProducts();
             get().resetForm();
-            toast.success("Product added successfully");
+            toast.success("Producto agregado correctamente");
             document.getElementById("add_product_modal").close();
         } catch (error) {
-            console.log("Error in addProduct function", error);
-            toast.error("Something went wrong");
+            handleAuthError(error);
+            toast.error(getErrorMessage(error, "No se pudo agregar el producto"));
         } finally {
             set({ loading: false });
         }
@@ -45,11 +48,11 @@ export const useProductStore = create((set, get) => ({
     fetchProducts: async () => {
         set({ loading: true });
         try {
-            const response = await axios.get(`${BASE_URL}/api/products`);
+            const response = await axios.get(`${BASE_URL}/api/products`, { withCredentials: true });
             set({ products: response.data.data, error: null });
-        } catch (err) {
-            if (err.status == 429) set({ error: "Rate limit exceeded", products: [] });
-            else set({ error: "Something went wrong", products: [] });
+        } catch (error) {
+            handleAuthError(error);
+            set({ error: getErrorMessage(error, "No se pudo cargar el catálogo"), products: [] });
         } finally {
             set({ loading: false });
         }
@@ -58,15 +61,15 @@ export const useProductStore = create((set, get) => ({
     fetchProduct: async (id) => {
         set({ loading: true });
         try {
-            const response = await axios.get(`${BASE_URL}/api/products/${id}`);
+            const response = await axios.get(`${BASE_URL}/api/products/${id}`, { withCredentials: true });
             set({
                 currentProduct: response.data.data,
-                formData: response.data.data, // pre-fill form with current product data
+                formData: response.data.data,
                 error: null,
             });
         } catch (error) {
-            console.log("Error in fetchProduct function", error);
-            set({ error: "Something went wrong", currentProduct: null });
+            handleAuthError(error);
+            set({ error: getErrorMessage(error, "No se pudo cargar el producto"), currentProduct: null });
         } finally {
             set({ loading: false });
         }
@@ -76,12 +79,12 @@ export const useProductStore = create((set, get) => ({
         set({ loading: true });
         try {
             const { formData } = get();
-            const response = await axios.put(`${BASE_URL}/api/products/${id}`, formData);
+            const response = await axios.put(`${BASE_URL}/api/products/${id}`, formData, { withCredentials: true });
             set({ currentProduct: response.data.data });
-            toast.success("Product updated successfully");
+            toast.success("Producto actualizado correctamente");
         } catch (error) {
-            toast.error("Something went wrong");
-            console.log("Error in updateProduct function", error);
+            handleAuthError(error);
+            toast.error(getErrorMessage(error, "No se pudo actualizar el producto"));
         } finally {
             set({ loading: false });
         }
@@ -90,14 +93,14 @@ export const useProductStore = create((set, get) => ({
     deleteProduct: async (id) => {
         set({ loading: true });
         try {
-            await axios.delete(`${BASE_URL}/api/products/${id}`);
-            set(prev => ({ products: prev.products.filter((product) => product.id !== id) }));
-            toast.success("Product deleted successfully");
+            await axios.delete(`${BASE_URL}/api/products/${id}`, { withCredentials: true });
+            set((prev) => ({ products: prev.products.filter((product) => product.id !== id) }));
+            toast.success("Producto eliminado correctamente");
         } catch (error) {
-            console.log("Error in deleteProduct function", error);
-            toast.error("Something went wrong");
+            handleAuthError(error);
+            toast.error(getErrorMessage(error, "No se pudo eliminar el producto"));
         } finally {
             set({ loading: false });
         }
-    }
+    },
 }));

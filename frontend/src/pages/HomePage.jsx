@@ -3,9 +3,12 @@ import { useProductStore } from '../store/useProductStore'
 import { PackageIcon, PlusCircleIcon, RefreshCcwIcon } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import AddProductModal from "../components/AddProductModal";
+import { useAuthStore } from "../store/useAuthStore";
 
 function HomePage() {
     const { products, loading, error, fetchProducts } = useProductStore();
+    const { user } = useAuthStore();
+    const isAdmin = user?.role === "admin";
 
     useEffect(() => {
         fetchProducts()
@@ -16,16 +19,20 @@ function HomePage() {
     return (
         <main className="max-w-6xl mx-auto px-4 py-8 ">
             <div className="flex justify-between items-center mb-8">
-                <button className="btn btn-primary" onClick={() => document.getElementById("add_product_modal").showModal()}>
-                    <PlusCircleIcon className="size-5 mr-2" />
-                    Add Product
-                </button>
+                {isAdmin ? (
+                    <button className="btn btn-primary" onClick={() => document.getElementById("add_product_modal").showModal()}>
+                        <PlusCircleIcon className="size-5 mr-2" />
+                        Add Product
+                    </button>
+                ) : (
+                    <div className="text-sm opacity-70">Inicia sesión como administrador para gestionar el catálogo.</div>
+                )}
                 <button className="btn btn-ghost btn-circle" onClick={fetchProducts}>
                     <RefreshCcwIcon className="size-5" />
                 </button>
             </div>
 
-            <AddProductModal />
+            {isAdmin && <AddProductModal />}
 
             {error && <div className="alert alert-error mb-8">{error}</div>}
 

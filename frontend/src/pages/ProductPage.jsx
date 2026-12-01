@@ -2,8 +2,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useProductStore } from "../store/useProductStore";
 import { useEffect } from "react";
 import { ArrowLeftIcon, SaveIcon, Trash2Icon } from "lucide-react";
+import { useAuthStore } from "../store/useAuthStore";
 
 function ProductPage() {
+    const { user } = useAuthStore();
+    const isAdmin = user?.role === "admin";
     const {
         currentProduct,
         formData,
@@ -118,27 +121,33 @@ function ProductPage() {
                             </div>
 
                             {/* FORM ACTIONS */}
-                            <div className="flex justify-between mt-8">
-                                <button type="button" onClick={handleDelete} className="btn btn-error">
-                                    <Trash2Icon className="size-4 mr-2" />
-                                    Delete Product
-                                </button>
+                            {isAdmin ? (
+                                <div className="flex justify-between mt-8">
+                                    <button type="button" onClick={handleDelete} className="btn btn-error">
+                                        <Trash2Icon className="size-4 mr-2" />
+                                        Delete Product
+                                    </button>
 
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary"
-                                    disabled={loading || !formData.name || !formData.price || !formData.image}
-                                >
-                                    {loading ? (
-                                        <span className="loading loading-spinner loading-sm" />
-                                    ) : (
-                                        <>
-                                            <SaveIcon className="size-4 mr-2" />
-                                            Save Changes
-                                        </>
-                                    )}
-                                </button>
-                            </div>
+                                    <button
+                                        type="submit"
+                                        className="btn btn-primary"
+                                        disabled={loading || !formData.name || !formData.price || !formData.image}
+                                    >
+                                        {loading ? (
+                                            <span className="loading loading-spinner loading-sm" />
+                                        ) : (
+                                            <>
+                                                <SaveIcon className="size-4 mr-2" />
+                                                Save Changes
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="alert alert-info mt-8">
+                                    Inicia sesión como administrador para editar o eliminar este producto.
+                                </div>
+                            )}
                         </form>
                     </div>
                 </div>
