@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { sql } from "../config/db.js";
+import { eq } from "drizzle-orm";
+import { db } from "../config/db.js";
+import { users } from "../db/schema.js";
 import { validateLoginDto } from "../dto/authDto.js";
 
 // Hash real generado al arrancar. Sirve para que la respuesta tarde lo mismo
@@ -8,9 +10,9 @@ import { validateLoginDto } from "../dto/authDto.js";
 const DUMMY_HASH = bcrypt.hashSync("contraseña-ficticia", 10);
 
 const baseCookieOptions = () => ({
-    httpOnly: true,                              // JavaScript del navegador no puede leerla
+    httpOnly: true,                                // JavaScript del navegador no puede leerla
     secure: process.env.NODE_ENV === "production", // solo HTTPS en producción
-    sameSite: "strict",                          // no se envía desde otros sitios (anti-CSRF)
+    sameSite: "strict",                            // no se envía desde otros sitios (anti-CSRF)
     path: "/",
 });
 
@@ -27,14 +29,10 @@ export const login = async (req, res) => {
     const { email, password } = parsed.data;
 
     try {
-        const [user] = await sql`
-            SELECT id, email, role, password_hash
-            FROM users
-            WHERE email = ${email}
-        `;
+        const [user] = await db.select().from(users).where(eq(users.email, email));
 
         // Siempre se compara, exista o no el usuario
-        const valid = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+        const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
 
         if (!user || !valid) {
             return res.status(401).json({
@@ -51,7 +49,7 @@ export const login = async (req, res) => {
 
         res.cookie("token", token, {
             ...baseCookieOptions(),
-            maxAge: 60 * 60 * 1000, // 1 hora, igual que el JWT
+            maxAge: 60 * 60 * 1000,
         });
 
         res.status(200).json({
@@ -71,11 +69,10 @@ export const logout = (req, res) => {
 
 export const me = async (req, res) => {
     try {
-        const [user] = await sql`
-            SELECT id, email, role
-            FROM users
-            WHERE id = ${req.user.id}
-        `;
+        const [user] = await db
+            .select({ id: users.id, email: users.email, role: users.role })
+            .from(users)
+            .where(eq(users.id, req.user.id));
 
         if (!user) {
             return res.status(401).json({ success: false, message: "Authentication required" });
