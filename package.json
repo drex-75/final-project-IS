@@ -5,7 +5,9 @@
   "main": "backend/server.js",
   "scripts": {
     "dev": "nodemon backend/server.js",
-    "test": "NODE_ENV=test node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "cross-env NODE_ENV=test node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:verbose": "cross-env NODE_ENV=test node --experimental-vm-modules node_modules/jest/bin/jest.js --verbose",
+    "test:coverage": "cross-env NODE_ENV=test node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
     "start": "node backend/server.js"
@@ -29,9 +31,25 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.11",
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.2"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": ["**/backend/tests/**/*.test.js"],
+    "setupFiles": ["<rootDir>/backend/tests/setup-env.js"],
+    "collectCoverageFrom": [
+      "backend/**/*.js",
+      "!backend/tests/**",
+      "!backend/server.js",
+      "!backend/scripts/**",
+      "!backend/lib/**",
+      "!backend/config/**",
+      "!backend/db/**"
+    ]
   }
 }
