@@ -1,6 +1,7 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { sql } from "../config/db.js";
+import { db } from "../config/db.js";
+import { users } from "../db/schema.js";
 
 const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
 
@@ -11,11 +12,10 @@ if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
 
 const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
 
-await sql`
-    INSERT INTO users (email, password_hash, role)
-    VALUES (${ADMIN_EMAIL}, ${passwordHash}, 'admin')
-    ON CONFLICT (email) DO NOTHING
-`;
+await db
+    .insert(users)
+    .values({ email: ADMIN_EMAIL, passwordHash, role: "admin" })
+    .onConflictDoNothing({ target: users.email });
 
 console.log(`Administrador listo: ${ADMIN_EMAIL}`);
 process.exit(0);
