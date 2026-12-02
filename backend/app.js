@@ -1,4 +1,6 @@
-import "dotenv/config"; // siempre primero: carga .env antes de leer process.env
+import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import express from "express";
 import helmet from "helmet";
 import morgan from "morgan";
@@ -9,29 +11,35 @@ import productRoutes from "./routes/productRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import { aj } from "./lib/arcjet.js";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const FRONTEND_DIST = path.join(__dirname, "..", "frontend", "dist");
+
 export const app = express();
 
-// 1. Parseo del cuerpo JSON
+// Render coloca la app detrás de un proxy. Esto permite que Arcjet vea la IP real del cliente
+app.set("trust proxy", 1);
+
 app.use(express.json());
-
-// 2. Lectura de cookies (req.cookies). Debe ir antes de las rutas
 app.use(cookieParser());
-
-// 3. CORS con credenciales: el navegador necesita esto para enviar la cookie
 app.use(
     cors({
         origin: process.env.CORS_ORIGIN || "http://localhost:5173",
         credentials: true,
     })
 );
-
-// 4. Cabeceras de seguridad
 app.use(helmet());
 
-// 5. Logs y Arcjet: se desactivan en pruebas para no gastar cuota ni generar ruido
 if (process.env.NODE_ENV !== "test") {
     app.use(morgan("dev"));
+}
 
+// Archivos del frontend compilado. Va ANTES de Arcjet para que cada imagen o script
+// no consuma el límite de peticiones
+if (process.env.NODE_ENV === "production") {
+    app.use(express.static(FRONTEND_DIST));
+}
+
+if (process.env.NODE_ENV !== "test") {
     app.use(async (req, res, next) => {
         try {
             const decision = await aj.protect(req, { requested: 1 });
@@ -60,8 +68,7 @@ if (process.env.NODE_ENV !== "test") {
     });
 }
 
-// 6. Rutas
-app.get("/", (req, res) => {
+app.get("/api", (req, res) => {
     res.status(200).json({
         message: "API is running",
         products: "/api/products",
@@ -71,3 +78,14 @@ app.get("/", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
+
+// Cualquier ruta que no sea de la API devuelve index.html, para que React Router
+// funcione al recargar páginas como /product/3
+if (process.env.NODE_ENV === "production") {
+    app.get("/{*splat}", (req, res) => {
+        if (req.path.startsWith("/api")) {
+            return res.status(404).json({ success: false, message: "Not found" });
+        }
+        res.sendFile(path.join(FRONTEND_DIST, "index.html"));
+    });
+}
