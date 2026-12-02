@@ -1,24 +1,52 @@
-import { sql } from "../config/db.js";
+import { eq, desc } from "drizzle-orm";
+import { db } from "../config/db.js";
+import { products } from "../db/schema.js";
 import { validateProductDto } from "../dto/productDto.js";
+
+const parseId = (value) => {
+    const id = Number(value);
+    return Number.isInteger(id) && id > 0 ? id : null;
+};
 
 export const getProducts = async (req, res) => {
     try {
-        const products = await sql`
-            SELECT * FROM products
-            ORDER BY created_at DESC
-        `;
+        const data = await db
+            .select()
+            .from(products)
+            .orderBy(desc(products.createdAt));
 
-        console.log("fetched products", products);
-        res.status(200).json({ success: true, data: products });
+        res.status(200).json({ success: true, data });
     } catch (error) {
         console.log("Error getProducts", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
+export const getProduct = async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) {
+        return res.status(400).json({ success: false, message: "ID inválido" });
+    }
+
+    try {
+        const [product] = await db
+            .select()
+            .from(products)
+            .where(eq(products.id, id));
+
+        if (!product) {
+            return res.status(404).json({ success: false, message: "Producto no encontrado" });
+        }
+
+        res.status(200).json({ success: true, data: product });
+    } catch (error) {
+        console.log("Error getProduct", error);
+        res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+
 export const createProduct = async (req, res) => {
     const parsed = validateProductDto(req.body);
-
     if (!parsed.success) {
         return res.status(400).json({
             success: false,
@@ -27,41 +55,26 @@ export const createProduct = async (req, res) => {
         });
     }
 
-    const { name, image, price } = parsed.data;
-
     try {
-        const newProduct = await sql`
-            INSERT INTO products (name, price, image)
-            VALUES (${name}, ${price}, ${image})
-            RETURNING *
-        `;
+        const [newProduct] = await db
+            .insert(products)
+            .values({ ...parsed.data, price: String(parsed.data.price) })
+            .returning();
 
-        res.status(201).json({ success: true, data: newProduct[0] });
+        res.status(201).json({ success: true, data: newProduct });
     } catch (error) {
-        console.log("Error in createProduct function", error);
-        res.status(500).json({ success: false, message: "Internal Server Error" });
-    }
-};
-
-export const getProduct = async (req, res) => {
-    const { id } = req.params
-
-    try {
-        const product = await sql`
-            SELECT * FROM products WHERE id=${id}
-        `;
-
-        res.status(200).json({ success: true, data: product[0] });
-    } catch (error) {
-        console.log("Error in createProduct function", error);
+        console.log("Error createProduct", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
 export const updateProduct = async (req, res) => {
-    const { id } = req.params;
-    const parsed = validateProductDto(req.body);
+    const id = parseId(req.params.id);
+    if (!id) {
+        return res.status(400).json({ success: false, message: "ID inválido" });
+    }
 
+    const parsed = validateProductDto(req.body);
     if (!parsed.success) {
         return res.status(400).json({
             success: false,
@@ -70,49 +83,43 @@ export const updateProduct = async (req, res) => {
         });
     }
 
-    const { name, image, price } = parsed.data;
-
     try {
-        const updateProduct = await sql`
-            UPDATE products
-            SET name=${name}, price=${price}, image=${image}
-            WHERE id=${id}
-            RETURNING *
-        `;
+        const [updated] = await db
+            .update(products)
+            .set({ ...parsed.data, price: String(parsed.data.price) })
+            .where(eq(products.id, id))
+            .returning();
 
-        if (updateProduct.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Product not found",
-            })
+        if (!updated) {
+            return res.status(404).json({ success: false, message: "Producto no encontrado" });
         }
-        res.status(200).json({ success: true, data: updateProduct[0] });
+
+        res.status(200).json({ success: true, data: updated });
     } catch (error) {
-        console.log("Error in createProduct function", error);
+        console.log("Error updateProduct", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
 
 export const deleteProduct = async (req, res) => {
-    const { id } = req.params
+    const id = parseId(req.params.id);
+    if (!id) {
+        return res.status(400).json({ success: false, message: "ID inválido" });
+    }
 
     try {
-        const deletedProduct = await sql`
-            DELETE FROM products
-            WHERE id=${id}
-            RETURNING *
-        `;
+        const [deleted] = await db
+            .delete(products)
+            .where(eq(products.id, id))
+            .returning();
 
-        if (deletedProduct.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Product not found",
-            })
+        if (!deleted) {
+            return res.status(404).json({ success: false, message: "Producto no encontrado" });
         }
 
-        res.status(200).json({ success: true, data: deletedProduct[0] });
+        res.status(200).json({ success: true, data: deleted });
     } catch (error) {
-        console.log("Error in deleteProduct function", error);
+        console.log("Error deleteProduct", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
     }
 };
