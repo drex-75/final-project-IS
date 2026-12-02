@@ -12,4 +12,10 @@ export default defineConfig({
       },
     },
   },
+  // Configuración de pruebas (Vitest + React Testing Library)
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: "./src/tests/setup.js",
+  },
 })
