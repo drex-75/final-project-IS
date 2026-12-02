@@ -10,9 +10,9 @@ import { validateLoginDto } from "../dto/authDto.js";
 const DUMMY_HASH = bcrypt.hashSync("contraseña-ficticia", 10);
 
 const baseCookieOptions = () => ({
-    httpOnly: true,                                // JavaScript del navegador no puede leerla
-    secure: process.env.NODE_ENV === "production", // solo HTTPS en producción
-    sameSite: "strict",                            // no se envía desde otros sitios (anti-CSRF)
+    httpOnly: true,                                
+    secure: process.env.NODE_ENV === "production", 
+    sameSite: "strict",                            
     path: "/",
 });
 
