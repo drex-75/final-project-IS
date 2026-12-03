@@ -22,6 +22,33 @@ export const useAuthStore = create((set) => ({
         }
     },
 
+    register: async ({ email, password }) => {
+        set({ loading: true, error: null });
+
+        try {
+            await axios.post(
+                `${BASE_URL}/api/auth/register`,
+                { email, password },
+                { withCredentials: true }
+            );
+
+            toast.success("Cuenta creada correctamente");
+            return true;
+
+        } catch (error) {
+            const message =
+                error.response?.data?.message ||
+                "No se pudo crear la cuenta";
+
+            set({ error: message });
+            toast.error(message);
+
+            return false;
+
+        } finally {
+            set({ loading: false });
+        }
+    },
     login: async ({ email, password }) => {
         set({ loading: true, error: null });
         try {
