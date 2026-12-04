@@ -3,8 +3,10 @@ import jwt from "jsonwebtoken";
 import { eq } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { users } from "../db/schema.js";
-import { validateLoginDto } from "../dto/authDto.js";
-
+import {
+    validateLoginDto,
+    validateRegisterDto
+} from "../dto/authDto.js";
 // Hash real generado al arrancar. Sirve para que la respuesta tarde lo mismo
 // si el correo no existe, y así no se puede adivinar qué correos están registrados
 const DUMMY_HASH = bcrypt.hashSync("contraseña-ficticia", 10);
@@ -82,5 +84,59 @@ export const me = async (req, res) => {
     } catch (error) {
         console.log("Error en me", error);
         res.status(500).json({ success: false, message: "Internal Server Error" });
+    }
+};
+// Registro de nuevos usuarios
+export const register = async (req, res) => {
+    const parsed = validateRegisterDto(req.body);
+
+    if (!parsed.success) {
+        return res.status(400).json({
+            success: false,
+            message: parsed.error.issues[0].message,
+        });
+    }
+
+    const { email, password } = parsed.data;
+
+    try {
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        const [created] = await db
+            .insert(users)
+            .values({
+                email,
+                passwordHash,
+                role: "viewer",
+            })
+            .onConflictDoNothing({
+                target: users.email,
+            })
+            .returning({
+                id: users.id,
+                email: users.email,
+                role: users.role,
+            });
+
+        if (!created) {
+            return res.status(409).json({
+                success: false,
+                message: "El correo ya está registrado",
+            });
+        }
+
+        return res.status(201).json({
+            success: true,
+            message: "Cuenta creada correctamente",
+            data: created,
+        });
+
+    } catch (error) {
+        console.log("Error en registro", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error",
+        });
     }
 };

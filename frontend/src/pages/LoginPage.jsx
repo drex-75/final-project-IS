@@ -95,6 +95,13 @@ function LoginPage() {
                         </button>
                     </form>
 
+                    <p className="text-center text-sm">
+                        ¿No tienes una cuenta?{" "}
+                        <Link to="/register" className="link link-primary">
+                            Crear cuenta
+                        </Link>
+                    </p>
+
                     <Link to="/" className="link link-hover text-center text-sm opacity-70">
                         Volver al catálogo
                     </Link>
